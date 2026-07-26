@@ -47,3 +47,29 @@ bool check_game_pid(void)
 
 	return result;
 }
+
+bool check_screen_off_state(void)
+{
+	bool (*screen_off_fn)(void);
+	unsigned long addr;
+
+	addr = lookup_symbol(SYMBOL_OPLUS_DISPLAY_IS_SCREEN_OFF);
+	if (!addr)
+		return false;
+
+	screen_off_fn = (bool (*)(void))addr;
+	return screen_off_fn();
+}
+
+bool check_charging_state(void)
+{
+	bool (*connecting_state_fn)(void);
+	unsigned long addr;
+
+	addr = lookup_symbol(SYMBOL_GET_CONNECTING_STATE);
+	if (!addr)
+		return false;
+
+	connecting_state_fn = (bool (*)(void))addr;
+	return connecting_state_fn();
+}
