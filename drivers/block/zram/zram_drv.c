@@ -330,6 +330,21 @@ static int zram_wait_under_wb_retry(struct zram *zram, u32 index)
 	return -EBUSY;
 }
 
+/*
+ * Swap reads cannot fail just because writeback ownership lasts longer than
+ * the watchdog interval. In particular, swapoff has no way to recover the
+ * original page after a read error and will leave a poisoned swap entry
+ * behind. Keep reporting a stuck owner and nudging GC, but wait until the
+ * owner publishes a stable slot state.
+ */
+static void zram_wait_under_wb_read(struct zram *zram, u32 index)
+{
+	while (!zram_wait_under_wb(zram, index)) {
+		zram_schedule_gc(zram);
+		cond_resched();
+	}
+}
+
 static size_t zram_get_obj_size(struct zram *zram, u32 index)
 {
 	return zram->table[index].flags & (BIT(ZRAM_FLAG_SHIFT) - 1);
@@ -2948,9 +2963,7 @@ retry:
 #ifdef CONFIG_ZRAM_WRITEBACK
 	if (zram_test_flag(zram, index, ZRAM_UNDER_WB)) {
 		zram_slot_unlock(zram, index);
-		/* F: multi-shot bounded wait, never force-clear UNDER_WB */
-		if (zram_wait_under_wb_retry(zram, index))
-			return -EBUSY;
+		zram_wait_under_wb_read(zram, index);
 		goto retry;
 	}
 #endif
